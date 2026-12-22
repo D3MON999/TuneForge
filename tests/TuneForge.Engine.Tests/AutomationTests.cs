@@ -57,6 +57,10 @@ public sealed class AutomationTests : IDisposable
             return new OperationResult(true, "Saved.");
         }
 
+        public IReadOnlyList<string> Tracking { get; set; } = [];
+
+        public IReadOnlyList<string> TrackingBackOn() => Tracking;
+
         public HealthReport? Report { get; set; }
 
         public int HealthChecks { get; private set; }
@@ -66,6 +70,25 @@ public sealed class AutomationTests : IDisposable
             HealthChecks++;
             return Report;
         }
+    }
+
+    [Fact]
+    public void TrackingWatch_SpeaksOnceForEachChange()
+    {
+        var actions = new FakeActions { Tracking = ["Tracking service"] };
+        Choose(new SettingsUpdate(TrackingWatch: true));
+
+        Runner(actions).Tick();
+        Assert.Contains("Tracking service", Assert.Single(_notes).Message);
+
+        _now = _now.AddDays(1);
+        Runner(actions).Tick();
+        Assert.Single(_notes);
+
+        actions.Tracking = ["Tracking service", "Usage report"];
+        _now = _now.AddDays(1);
+        Runner(actions).Tick();
+        Assert.Equal(2, _notes.Count);
     }
 
     [Fact]

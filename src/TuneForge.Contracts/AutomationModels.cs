@@ -13,7 +13,8 @@ public sealed record SettingsUpdate(
     bool RegistryBackup = false,
     bool CrashLogs = false,
     bool HealthWeekly = false,
-    bool ConnectionLog = false);
+    bool ConnectionLog = false,
+    bool TrackingWatch = false);
 
 /// <summary>The choices plus what the app remembers between runs.</summary>
 public sealed record AppSettings(
@@ -28,7 +29,9 @@ public sealed record AppSettings(
     IReadOnlyList<string>? IgnoredChecks = null,
     IReadOnlyDictionary<string, string>? IgnoredLevels = null,
     IReadOnlyList<DelayedStartup>? Delayed = null,
-    string? LastHealthUtc = null);
+    string? LastHealthUtc = null,
+    string? LastTrackingUtc = null,
+    IReadOnlyList<string>? TrackingTold = null);
 
 public sealed record UpdateStatus(string Current, string? Latest, bool Available, string Message, bool Important = false, string? Notes = null);
 

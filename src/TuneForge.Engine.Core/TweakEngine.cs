@@ -103,6 +103,24 @@ public sealed class TweakEngine(
     }
 
     /// <summary>
+    /// Puts back what a built change replaced, so a switch turned off leaves other tweaks' values alone.
+    /// Null when TuneForge has no record of making that change.
+    /// </summary>
+    public OperationResult? UndoBuilt(string id)
+    {
+        var sets = journal.ActiveSets(userSid, id);
+        if (sets.Count == 0)
+        {
+            return null;
+        }
+
+        var problems = sets.Select(Undo).SelectMany(result => result.Problems).ToList();
+        return problems.Count == 0
+            ? new OperationResult(true, "Everything is back the way it was before.")
+            : new OperationResult(false, "Something else changed some of these settings since, so those were left alone.");
+    }
+
+    /// <summary>
     /// Deletes the policy values this tweak would set, whoever set them, so Windows uses its own default again.
     /// It's journaled like any other change, so History can put the lock back. Ordinary settings are left alone,
     /// because the catalog only knows what a tweak sets, not what each PC had before.

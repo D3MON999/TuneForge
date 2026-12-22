@@ -35,6 +35,7 @@ import { applyTheme, loadTheme, themeChoices, titleBarColors, type ThemeChoice }
 import { TestersPage } from "./TestersPage";
 import { CrashCard, DuplicatesCard, IconCacheCard, PermissionsCard, RestorePointsCard } from "./Toolbox";
 import { DriverBackupCard, PauseUpdatesCard } from "./SystemCards";
+import { TrackingCard, UpdateControlCard } from "./PrivacyCards";
 import { TweaksPage } from "./TweaksPage";
 import { UpdateCard } from "./UpdateCard";
 
@@ -204,9 +205,11 @@ export function App() {
           {page.id === "privacy" && (
             <>
               <SecurityCard />
+              <TrackingCard />
               <PermissionsCard />
             </>
           )}
+          {page.id === "optimize" && <UpdateControlCard />}
           {tweakPages[page.id] && (
             <TweaksPage key={`${page.id}${target?.query}`} {...tweakPages[page.id]} initialQuery={target?.query} />
           )}

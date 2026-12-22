@@ -384,6 +384,7 @@ export interface SettingsChoices {
   crashLogs: boolean;
   healthWeekly: boolean;
   connectionLog: boolean;
+  trackingWatch: boolean;
 }
 
 export interface DriveWear {
@@ -429,6 +430,21 @@ export interface ProcessSignature {
   path: string;
   status: "windows" | "signed" | "unsigned";
   publisher?: string | null;
+}
+
+export interface TrackingReport {
+  parts: { id: string; title: string; kind: "service" | "task"; running: boolean; backOn: boolean }[];
+  turnedOff: boolean;
+  resetTweaks: { id: string; title: string }[];
+  off: number;
+  total: number;
+}
+
+export interface UpdateState {
+  state: "none" | "available" | "downloaded" | "restart" | "unknown";
+  titles: string[];
+  manual: boolean;
+  version?: string | null;
 }
 
 export interface UpdatePauseStatus {
@@ -801,6 +817,11 @@ export class Bridge {
   firewallUnblock = (program: string) => this.call<OperationResult>("firewall.unblock", { program });
   pauseStatus = () => this.call<UpdatePauseStatus>("updates.pauseStatus");
   pauseUpdates = (weeks: number) => this.call<OperationResult>("updates.pause", { weeks });
+  updateState = () => this.call<UpdateState>("updates.state");
+  updateControl = (manual: boolean) => this.call<OperationResult>("updates.control", { manual });
+  powerSkipUpdates = (restart: boolean) => this.call<OperationResult>("power.skipUpdates", { restart });
+  trackingRead = () => this.call<TrackingReport>("tracking.read");
+  trackingSet = (off: boolean) => this.call<OperationResult>("tracking.set", { off });
   driversExport = () => this.call<{ ok: boolean; message: string; folder?: string | null }>("drivers.export");
   driversPickFolder = () => this.call<string | null>("drivers.pickFolder");
   driversImport = (folder: string) => this.call<OperationResult>("drivers.import", { folder });

@@ -286,6 +286,63 @@ public sealed class Journal : IDisposable
         return written;
     }
 
+    /// <summary>
+    /// Tweaks this user applied and hasn't undone. One whose lock was removed on purpose since is left out,
+    /// because that wasn't Windows changing it back.
+    /// </summary>
+    public IReadOnlySet<string> ActiveTweaks(string userSid)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = """
+            SELECT i.tweak_id
+            FROM change_item i JOIN change_set s ON s.id = i.change_set_id
+            WHERE i.status = 'applied' AND i.undone_utc IS NULL AND s.undone_utc IS NULL AND s.user_sid = $sid
+            ORDER BY i.id
+            """;
+        command.Parameters.AddWithValue("$sid", userSid);
+
+        const string lockRemoved = "remove-lock:";
+        var active = new HashSet<string>(StringComparer.Ordinal);
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            var id = reader.GetString(0);
+            if (id.StartsWith(lockRemoved, StringComparison.Ordinal))
+            {
+                active.Remove(id[lockRemoved.Length..]);
+            }
+            else
+            {
+                active.Add(id);
+            }
+        }
+
+        return active;
+    }
+
+    /// <summary>This user's changes that set the given tweak and haven't been undone, newest first.</summary>
+    public IReadOnlyList<long> ActiveSets(string userSid, string tweakId)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = """
+            SELECT DISTINCT s.id
+            FROM change_item i JOIN change_set s ON s.id = i.change_set_id
+            WHERE i.status = 'applied' AND i.undone_utc IS NULL AND s.undone_utc IS NULL AND s.user_sid = $sid AND i.tweak_id = $tweak
+            ORDER BY s.id DESC
+            """;
+        command.Parameters.AddWithValue("$sid", userSid);
+        command.Parameters.AddWithValue("$tweak", tweakId);
+
+        var sets = new List<long>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            sets.Add(reader.GetInt64(0));
+        }
+
+        return sets;
+    }
+
     public IReadOnlyList<ChangeSetSummary> ListChangeSets(int limit = 100)
     {
         using var command = _connection.CreateCommand();

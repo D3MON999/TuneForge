@@ -12,6 +12,7 @@ export const pageHelp: Record<string, string[]> = {
     "Presets and profiles pick a set of changes for you. Minimal is the safest start.",
     "Click Review changes to see exactly what will change, then Apply. Windows asks for permission once.",
     "Every change here can be undone from History. System switches at the bottom have their own off button.",
+    "Windows updates has buttons to shut down or restart without installing what's waiting. Updates only when I say stops Windows downloading them by itself.",
     "Pause Windows Update stops updates for up to 5 weeks. They come back on by themselves.",
     "Locked by another app means a different tool set a Windows policy, which is why Windows says the setting is managed by your organization. Remove lock clears only that policy, and you can undo it from History.",
   ],
@@ -48,6 +49,7 @@ export const pageHelp: Record<string, string[]> = {
   ],
   privacy: [
     "Security status shows your protection. TuneForge can only turn protection on, never off.",
+    "Microsoft tracking lists the services and tasks that collect data. Turn off tracking stops them all, and Put back how it was restores them. It has its own undo, so it isn't in History.",
     "Camera, microphone and location shows which apps used them, from Windows' own record. Use the buttons to block an app in Windows Settings.",
     "The list below works like Optimize: turn on what you want, then review. Remove lock clears a policy set by another tool.",
   ],
@@ -69,7 +71,7 @@ export const pageHelp: Record<string, string[]> = {
   ],
   testers: [
     "Each tab checks one piece of hardware. Nothing is recorded, saved or sent anywhere.",
-    "Keyboard: click the keyboard first, so key presses go to the test and not to Windows.",
+    "Keyboard: pick your keyboard's size, then click the picture first, so key presses go to the test and not to Windows. An orange outline means that key pressed twice from one push.",
     "Controller: press any button so Windows shows the controller to TuneForge. Spin each stick around its edge for the circularity number.",
     "Display fills the whole screen. Esc always gets you back.",
     "Battery reads Windows' own battery report. Desktops have no battery to check.",

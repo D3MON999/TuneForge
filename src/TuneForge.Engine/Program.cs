@@ -67,7 +67,9 @@ var system = new SystemOperations(
     new AllDriversBackup(runner, userPaths.Profile, Environment.OSVersion.Version.Build),
     new FirewallBlocks(runner),
     runner,
-    runner);
+    runner,
+    new TrackingControl(new WindowsTrackingSource(registry), runner, new FileTrackingMemory(TrackingControl.DefaultMemoryPath)),
+    new UpdateControl(registry));
 var tweaks = new TweakEngine(
     TweakCatalog.LoadEmbedded(),
     registry,

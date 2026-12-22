@@ -67,11 +67,41 @@ public partial class MainWindow
         "firewall.unblock" => await _engine.UnblockProgramAsync(Read<FirewallRequest>(payload).Program),
         "updates.pauseStatus" => UpdatePause.Read(DateTime.UtcNow),
         "updates.pause" => await _engine.PauseUpdatesAsync(Read<UpdatePauseRequest>(payload).Weeks),
+        "updates.state" => await Task.Run(ReadUpdateState),
+        "updates.control" => await _engine.SetUpdateControlAsync(Read<UpdateControlRequest>(payload).Manual),
+        "power.skipUpdates" => await Task.Run(() => SkipUpdatesPower.Run(Read<SkipUpdatesRequest>(payload).Restart)),
+        "tracking.read" => await Task.Run(ReadTracking),
+        "tracking.set" => await _engine.SetTrackingAsync(Read<TrackingSetRequest>(payload).Off),
         "drivers.export" => await _engine.ExportDriversAsync(),
         "drivers.pickFolder" => PickFolder(),
         "drivers.import" => await _engine.ImportDriversAsync(Read<FolderRequest>(payload).Folder),
         _ => throw new EngineException("Unknown operation."),
     };
+
+    private UpdateState ReadUpdateState()
+    {
+        var control = new UpdateControl(_registry);
+        var (state, titles) = WaitingUpdates.Read();
+        return new UpdateState(state, titles, control.Manual, control.Version);
+    }
+
+    private TrackingReport ReadTracking()
+    {
+        var control = new TrackingControl(new WindowsTrackingSource(_registry), _runner, new FileTrackingMemory(TrackingControl.DefaultMemoryPath));
+        IReadOnlySet<string> applied;
+        try
+        {
+            using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+            using var journal = Journal.OpenForReading(JournalLocation.DatabasePath);
+            applied = journal?.ActiveTweaks(identity.User!.Value) ?? new HashSet<string>();
+        }
+        catch (Exception exception) when (exception is Microsoft.Data.Sqlite.SqliteException or IOException or UnauthorizedAccessException)
+        {
+            applied = new HashSet<string>();
+        }
+
+        return TrackingSummary.Build(control.Read(), control.TurnedOff, _scanner.Scan(), applied);
+    }
 
     /// <summary>Asks you to pick a program, so a path is only ever one you chose.</summary>
     private string? PickProgram()

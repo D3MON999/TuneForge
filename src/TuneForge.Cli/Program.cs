@@ -95,6 +95,8 @@ try
         "signatures" => Show(SignatureCheck.Check().Where(item => item.Status != "windows").Take(25)),
         "firewall" => Show(new FirewallBlocks(runner).List()),
         "pause" => Show(UpdatePause.Read(DateTime.UtcNow)),
+        "tracking" => Show(new TrackingControl(new WindowsTrackingSource(registry), runner, new FileTrackingMemory(TrackingControl.DefaultMemoryPath)).Read()),
+        "updates" => Show(new { WaitingUpdates.Read().State, WaitingUpdates.Read().Titles, new UpdateControl(registry).Manual, new UpdateControl(registry).Version }),
         "drivewear" => Show(DriveHealth.Read()),
         "links" => Show(LinkSpeed.Read(null)),
         "wifi" => Show(WifiReader.Scan()),

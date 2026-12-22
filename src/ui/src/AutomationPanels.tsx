@@ -100,7 +100,7 @@ export function AutomationSettings() {
   const { choices } = settings;
   const toggle = (key: BooleanKey) => (value: boolean) => save({ [key]: value });
   const running = choices.closeToTray || choices.startWithWindows;
-  const automatic = choices.memoryAuto || choices.cleanAuto || choices.startupWatch || choices.registryBackup || choices.healthWeekly;
+  const automatic = choices.memoryAuto || choices.cleanAuto || choices.startupWatch || choices.registryBackup || choices.healthWeekly || choices.trackingWatch;
 
   return (
     <>
@@ -185,6 +185,12 @@ export function AutomationSettings() {
             note="Runs the dashboard's health check once a week and only tells you if something needs attention."
             checked={choices.healthWeekly}
             onChange={toggle("healthWeekly")}
+          />
+          <Toggle
+            label="Tell me when tracking is turned back on"
+            note="Windows updates can undo privacy settings. This checks twice a day and tells you what changed."
+            checked={choices.trackingWatch}
+            onChange={toggle("trackingWatch")}
           />
           <Toggle
             label="Back up the registry every week"

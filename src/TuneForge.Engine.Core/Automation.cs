@@ -107,6 +107,9 @@ public interface IAutomationActions
 
     /// <summary>A full health check, recorded in the history. Null when health checks aren't available.</summary>
     HealthReport? Health() => null;
+
+    /// <summary>Tracking and privacy settings that were turned off and are on again.</summary>
+    IReadOnlyList<string> TrackingBackOn() => [];
 }
 
 /// <summary>
@@ -123,6 +126,7 @@ public sealed class AutomationRunner(
     private static readonly TimeSpan MemoryRest = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan BackupRest = TimeSpan.FromDays(7);
     private static readonly TimeSpan HealthRest = TimeSpan.FromDays(7);
+    private static readonly TimeSpan TrackingRest = TimeSpan.FromHours(12);
 
     public void Tick()
     {
@@ -145,6 +149,11 @@ public sealed class AutomationRunner(
         if (settings.Choices.HealthWeekly && Elapsed(settings.LastHealthUtc, HealthRest))
         {
             WeeklyHealth(settings);
+        }
+
+        if (settings.Choices.TrackingWatch && Elapsed(settings.LastTrackingUtc, TrackingRest))
+        {
+            Tracking(settings);
         }
 
         if (settings.Choices.RegistryBackup && Elapsed(settings.LastBackupUtc, BackupRest))
@@ -171,6 +180,22 @@ public sealed class AutomationRunner(
         else if (problems.Count > 1)
         {
             Tell(settings, "Weekly health check", $"{problems.Count} things need attention: {string.Join(", ", problems)}.");
+        }
+    }
+
+    /// <summary>Speaks up once for each change, not every time it checks.</summary>
+    private void Tracking(AppSettings settings)
+    {
+        var back = actions.TrackingBackOn();
+        store.Update(current => current with { LastTrackingUtc = Stamp(), TrackingTold = back });
+        if (back.Except(settings.TrackingTold ?? []).Any())
+        {
+            Tell(
+                settings,
+                "Tracking is back on",
+                back.Count == 1
+                    ? $"{back[0]} was turned back on. Open Privacy in TuneForge to turn it off again."
+                    : $"{back.Count} privacy settings were changed back. Open Privacy in TuneForge to fix them.");
         }
     }
 
@@ -251,8 +276,10 @@ public sealed class AutomationRunner(
 }
 
 /// <summary>Host actions, using the same services as the Cleanup and Startup pages.</summary>
-public sealed class AutomationActions(CleanupService cleanup, StartupService startup, ILiveProbe live, IMemoryTrimmer trimmer, RegistryBackup backup, Func<HealthReport>? health = null) : IAutomationActions
+public sealed class AutomationActions(CleanupService cleanup, StartupService startup, ILiveProbe live, IMemoryTrimmer trimmer, RegistryBackup backup, Func<HealthReport>? health = null, Func<IReadOnlyList<string>>? tracking = null) : IAutomationActions
 {
+    public IReadOnlyList<string> TrackingBackOn() => tracking?.Invoke() ?? [];
+
     public HealthReport? Health() => health?.Invoke();
 
     public OperationResult BackupRegistry() => backup.Run(DateTime.Now);

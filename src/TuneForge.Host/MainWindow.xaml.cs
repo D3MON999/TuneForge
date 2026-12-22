@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     private static readonly string AppOrigin = $"https://{AppHost}";
 
     private readonly EngineClient _engine = new();
+    private readonly WindowsRegistryStore _registry;
     private readonly TweakScanner _scanner;
     private readonly CleanupService _cleanup;
     private readonly StartupService _startup;
@@ -70,6 +71,7 @@ public partial class MainWindow : Window
     {
         using var identity = WindowsIdentity.GetCurrent();
         var registry = new WindowsRegistryStore(identity.User!);
+        _registry = registry;
         var paths = UserPaths.For(identity.User!);
         _scanner = new TweakScanner(TweakCatalog.LoadEmbedded(), registry, Environment.OSVersion.Version.Build);
         _cleanup = new CleanupService(CleanupService.Standard(paths), new WindowsRecycleBin());
@@ -86,7 +88,7 @@ public partial class MainWindow : Window
         _gameScanner = new GameScanner(GameSources.Detect());
         _tray = new TrayAgent(
             _settings,
-            new AutomationActions(_cleanup, _startup, probe, _trimmer, new RegistryBackup(_runner, RegistryBackup.DefaultFolder), CheckHealth),
+            new AutomationActions(_cleanup, _startup, probe, _trimmer, new RegistryBackup(_runner, RegistryBackup.DefaultFolder), CheckHealth, () => TrackingSummary.BackOn(ReadTracking())),
             new WindowsGameSettings(),
             _plans,
             _apps,

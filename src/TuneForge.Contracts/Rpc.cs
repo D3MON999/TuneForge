@@ -41,6 +41,8 @@ public static class RpcMethods
     public const string FirewallBlock = "firewall.block";
     public const string FirewallUnblock = "firewall.unblock";
     public const string UpdatePause = "update.pause";
+    public const string UpdateControl = "update.control";
+    public const string TrackingSet = "tracking.set";
     public const string DriverExport = "drivers.export";
     public const string DriverImport = "drivers.import";
 }

@@ -116,6 +116,12 @@ public sealed class EngineClient : IDisposable
     public Task<OperationResult> PauseUpdatesAsync(int weeks) =>
         RunAsync<OperationResult>(RpcMethods.UpdatePause, new UpdatePauseRequest(weeks), TimeSpan.FromMinutes(1));
 
+    public Task<OperationResult> SetUpdateControlAsync(bool manual) =>
+        RunAsync<OperationResult>(RpcMethods.UpdateControl, new UpdateControlRequest(manual), TimeSpan.FromMinutes(1));
+
+    public Task<OperationResult> SetTrackingAsync(bool off) =>
+        RunAsync<OperationResult>(RpcMethods.TrackingSet, new TrackingSetRequest(off), TimeSpan.FromMinutes(5));
+
     public Task<DriverExportResult> ExportDriversAsync() =>
         RunAsync<DriverExportResult>(RpcMethods.DriverExport, null, TimeSpan.FromMinutes(25));
 

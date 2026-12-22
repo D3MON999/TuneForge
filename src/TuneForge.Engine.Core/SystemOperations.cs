@@ -21,4 +21,6 @@ public sealed record SystemOperations(
     AllDriversBackup? Drivers = null,
     FirewallBlocks? Firewall = null,
     IToolRunner? Tools = null,
-    IProcessRunner? Runner = null);
+    IProcessRunner? Runner = null,
+    TrackingControl? Tracking = null,
+    UpdateControl? Updates = null);

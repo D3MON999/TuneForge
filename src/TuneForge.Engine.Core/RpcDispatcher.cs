@@ -94,6 +94,10 @@ public sealed class RpcDispatcher(Action requestShutdown, TweakEngine? tweaks = 
                     Success(request.Id, system.Firewall.Unblock(Parameters<FirewallRequest>(request).Program)),
                 RpcMethods.UpdatePause =>
                     Success(request.Id, UpdatePause.Set(Parameters<UpdatePauseRequest>(request).Weeks, DateTime.UtcNow)),
+                RpcMethods.UpdateControl when system?.Updates is not null && tweaks is not null =>
+                    Success(request.Id, system.Updates.Set(tweaks, Parameters<UpdateControlRequest>(request).Manual, Environment.OSVersion.Version.Build)),
+                RpcMethods.TrackingSet when system?.Tracking is not null =>
+                    Success(request.Id, system.Tracking.Set(Parameters<TrackingSetRequest>(request))),
                 RpcMethods.DriverExport when system?.Drivers is not null =>
                     Success(request.Id, system.Drivers.Export(DateTime.Now)),
                 RpcMethods.DriverImport when system?.Drivers is not null =>

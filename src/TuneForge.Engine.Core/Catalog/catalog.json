@@ -170,6 +170,31 @@
    "description": "Limits the usage data Windows sends to Microsoft and turns off your advertising ID."
   },
   {
+   "id": "privacy.tracking-service",
+   "title": "Turn off the Windows tracking service",
+   "category": "privacy",
+   "group": null,
+   "risk": "medium",
+   "impact": "Feedback Hub and some Insider features stop working.",
+   "restart": "reboot",
+   "presets": [
+    "advanced"
+   ],
+   "minBuild": null,
+   "maxBuild": null,
+   "source": "Windows",
+   "description": "Stops the service that collects usage data and sends it to Microsoft. On Home and Pro, turning telemetry off only lowers it to the required level, so this closes the gap.",
+   "actions": [
+    {
+     "hive": "HKLM",
+     "path": "SYSTEM\\CurrentControlSet\\Services\\DiagTrack",
+     "name": "Start",
+     "kind": "dword",
+     "value": 4
+    }
+   ]
+  },
+  {
    "id": "privacy.disable-suggestions",
    "title": "Disable tips, tricks & suggested content throughout Windows",
    "category": "privacy",
@@ -713,7 +738,9 @@
    "risk": "medium",
    "impact": "Windows AI features start more slowly or stop working.",
    "restart": "reboot",
-   "presets": [],
+   "presets": [
+    "advanced"
+   ],
    "minBuild": 22621,
    "maxBuild": null,
    "source": "Win11Debloat",
@@ -1292,6 +1319,102 @@
     }
    ],
    "description": "Removes AI features such as Rewrite from Notepad."
+  },
+  {
+   "id": "ai.disable-office-copilot",
+   "title": "Disable Copilot in Office apps",
+   "category": "ai",
+   "group": null,
+   "risk": "low",
+   "impact": "Copilot disappears from Office, even if you pay for it.",
+   "restart": "signout",
+   "presets": [
+    "advanced"
+   ],
+   "minBuild": null,
+   "maxBuild": null,
+   "source": "Windows",
+   "description": "Turns off Copilot in Word, Excel, PowerPoint and OneNote.",
+   "actions": [
+    {
+     "hive": "HKCU",
+     "path": "Software\\Microsoft\\Office\\16.0\\Word\\Options",
+     "name": "EnableCopilot",
+     "kind": "dword",
+     "value": 0
+    },
+    {
+     "hive": "HKCU",
+     "path": "Software\\Microsoft\\Office\\16.0\\Excel\\Options",
+     "name": "EnableCopilot",
+     "kind": "dword",
+     "value": 0
+    },
+    {
+     "hive": "HKCU",
+     "path": "Software\\Microsoft\\Office\\16.0\\PowerPoint\\Options",
+     "name": "Enable Copilot in Settings",
+     "kind": "dword",
+     "value": 0
+    },
+    {
+     "hive": "HKCU",
+     "path": "Software\\Microsoft\\Office\\16.0\\OneNote\\Options\\Copilot",
+     "name": "CopilotEnabled",
+     "kind": "dword",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "ai.app-models",
+   "title": "Stop apps using Windows' AI models",
+   "category": "ai",
+   "group": null,
+   "risk": "low",
+   "impact": "AI editing and text features in these apps stop working.",
+   "restart": "signout",
+   "presets": [
+    "advanced"
+   ],
+   "minBuild": 26100,
+   "maxBuild": null,
+   "source": "Windows",
+   "description": "Uses Windows' own policy to stop apps such as Photos and Snipping Tool using the AI models built into Windows.",
+   "actions": [
+    {
+     "hive": "HKLM",
+     "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy",
+     "name": "LetAppsAccessSystemAIModels",
+     "kind": "dword",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "ai.settings-agent",
+   "title": "Disable the AI agent in Settings",
+   "category": "ai",
+   "group": null,
+   "risk": "low",
+   "impact": "Microsoft supports this policy on Enterprise and Education. Home and Pro may ignore it.",
+   "restart": "signout",
+   "presets": [
+    "advanced"
+   ],
+   "minBuild": 26100,
+   "maxBuild": null,
+   "source": "Windows",
+   "description": "Turns off AI answers in Settings search, so it only finds settings by name.",
+   "actions": [
+    {
+     "hive": "HKLM",
+     "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+     "name": "DisableSettingsAgent",
+     "kind": "dword",
+     "value": 1
+    }
+   ]
   },
   {
    "id": "appearance.enable-dark-mode",
@@ -2441,7 +2564,9 @@
    "risk": "low",
    "impact": "Updates may wait until you restart yourself.",
    "restart": "signout",
-   "presets": [],
+   "presets": [
+    "advanced"
+   ],
    "minBuild": null,
    "maxBuild": null,
    "source": "Win11Debloat",
@@ -2464,7 +2589,9 @@
    "risk": "low",
    "impact": "Companion apps for devices must be installed by hand.",
    "restart": "signout",
-   "presets": [],
+   "presets": [
+    "advanced"
+   ],
    "minBuild": null,
    "maxBuild": null,
    "source": "Win11Debloat",
@@ -4066,7 +4193,9 @@
    "risk": "low",
    "impact": null,
    "restart": "signout",
-   "presets": [],
+   "presets": [
+    "advanced"
+   ],
    "minBuild": null,
    "maxBuild": null,
    "source": "Windows",
@@ -4294,7 +4423,9 @@
    "risk": "low",
    "impact": null,
    "restart": "signout",
-   "presets": [],
+   "presets": [
+    "advanced"
+   ],
    "minBuild": null,
    "maxBuild": null,
    "source": "Windows",
@@ -4365,7 +4496,9 @@
    "risk": "low",
    "impact": null,
    "restart": "signout",
-   "presets": [],
+   "presets": [
+    "advanced"
+   ],
    "minBuild": null,
    "maxBuild": null,
    "source": "Windows",
@@ -4774,7 +4907,9 @@
    "risk": "low",
    "impact": null,
    "restart": "signout",
-   "presets": [],
+   "presets": [
+    "advanced"
+   ],
    "minBuild": null,
    "maxBuild": null,
    "source": "Windows",
@@ -4811,7 +4946,9 @@
    "risk": "low",
    "impact": null,
    "restart": "signout",
-   "presets": [],
+   "presets": [
+    "advanced"
+   ],
    "minBuild": null,
    "maxBuild": null,
    "source": "Windows",
@@ -4841,7 +4978,9 @@
    "risk": "low",
    "impact": null,
    "restart": "signout",
-   "presets": [],
+   "presets": [
+    "advanced"
+   ],
    "minBuild": null,
    "maxBuild": null,
    "source": "Windows",
@@ -4871,7 +5010,9 @@
    "risk": "low",
    "impact": null,
    "restart": "signout",
-   "presets": [],
+   "presets": [
+    "advanced"
+   ],
    "minBuild": null,
    "maxBuild": null,
    "source": "Windows",
@@ -5316,7 +5457,9 @@
    "risk": "low",
    "impact": null,
    "restart": "signout",
-   "presets": [],
+   "presets": [
+    "advanced"
+   ],
    "minBuild": null,
    "maxBuild": null,
    "source": "Windows",
@@ -5385,7 +5528,9 @@
    "risk": "low",
    "impact": null,
    "restart": "reboot",
-   "presets": [],
+   "presets": [
+    "advanced"
+   ],
    "minBuild": null,
    "maxBuild": null,
    "source": "Windows",

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { bridge, type BatteryReport } from "./bridge";
 import { ControllerTest } from "./ControllerTest";
+import { KeyboardTest } from "./KeyboardTest";
 import { HeadsetTest, WebcamTest } from "./ExtraPanels";
 import { DiskSpeedTest, SpeakerTest } from "./Toolbox";
 
@@ -57,98 +58,6 @@ export function TestersPage({ initialTab }: { initialTab?: string }) {
         {tab === "battery" && <BatteryCard />}
       </div>
     </div>
-  );
-}
-
-const keyRows: [string, string][][] = [
-  [["Escape", "Esc"], ["F1", "F1"], ["F2", "F2"], ["F3", "F3"], ["F4", "F4"], ["F5", "F5"], ["F6", "F6"], ["F7", "F7"], ["F8", "F8"], ["F9", "F9"], ["F10", "F10"], ["F11", "F11"], ["F12", "F12"]],
-  [["Backquote", "`"], ["Digit1", "1"], ["Digit2", "2"], ["Digit3", "3"], ["Digit4", "4"], ["Digit5", "5"], ["Digit6", "6"], ["Digit7", "7"], ["Digit8", "8"], ["Digit9", "9"], ["Digit0", "0"], ["Minus", "-"], ["Equal", "="], ["Backspace", "Back"]],
-  [["Tab", "Tab"], ["KeyQ", "Q"], ["KeyW", "W"], ["KeyE", "E"], ["KeyR", "R"], ["KeyT", "T"], ["KeyY", "Y"], ["KeyU", "U"], ["KeyI", "I"], ["KeyO", "O"], ["KeyP", "P"], ["BracketLeft", "["], ["BracketRight", "]"], ["Backslash", "\\"]],
-  [["CapsLock", "Caps"], ["KeyA", "A"], ["KeyS", "S"], ["KeyD", "D"], ["KeyF", "F"], ["KeyG", "G"], ["KeyH", "H"], ["KeyJ", "J"], ["KeyK", "K"], ["KeyL", "L"], ["Semicolon", ";"], ["Quote", "'"], ["Enter", "Enter"]],
-  [["ShiftLeft", "Shift"], ["KeyZ", "Z"], ["KeyX", "X"], ["KeyC", "C"], ["KeyV", "V"], ["KeyB", "B"], ["KeyN", "N"], ["KeyM", "M"], ["Comma", ","], ["Period", "."], ["Slash", "/"], ["ShiftRight", "Shift"]],
-  [["ControlLeft", "Ctrl"], ["AltLeft", "Alt"], ["Space", "Space"], ["AltRight", "Alt"], ["ControlRight", "Ctrl"], ["ArrowLeft", "Left"], ["ArrowUp", "Up"], ["ArrowDown", "Down"], ["ArrowRight", "Right"]],
-];
-
-const keyCount = keyRows.flat().length;
-
-function KeyboardTest() {
-  const [seen, setSeen] = useState<Set<string>>(new Set());
-  const [down, setDown] = useState<Set<string>>(new Set());
-  const [most, setMost] = useState(0);
-
-  function press(event: KeyboardEvent) {
-    event.preventDefault();
-    setSeen((current) => new Set(current).add(event.code));
-    setDown((current) => {
-      const next = new Set(current).add(event.code);
-      setMost((best) => Math.max(best, next.size));
-      return next;
-    });
-  }
-
-  function release(event: KeyboardEvent) {
-    event.preventDefault();
-    setDown((current) => {
-      const next = new Set(current);
-      next.delete(event.code);
-      return next;
-    });
-  }
-
-  function reset() {
-    setSeen(new Set());
-    setMost(0);
-  }
-
-  const tested = keyRows.flat().filter(([code]) => seen.has(code)).length;
-  return (
-    <section aria-labelledby="keyboard-title" className={sectionClass}>
-      <h2 id="keyboard-title" className="text-lg font-semibold">
-        Keyboard
-      </h2>
-      <p className="mt-1 text-muted-foreground">
-        Click the keyboard below, then press each key. {tested} of {keyCount} keys work so far.
-      </p>
-      <div
-        tabIndex={0}
-        role="application"
-        aria-label="Keyboard test area"
-        onKeyDown={press}
-        onKeyUp={release}
-        onBlur={() => setDown(new Set())}
-        className="mt-3 flex cursor-pointer flex-col gap-1 rounded-md border border-border p-3"
-      >
-        {keyRows.map((row, index) => (
-          <div key={index} className="flex gap-1">
-            {row.map(([code, label]) => (
-              <span
-                key={code}
-                data-testid={`key-${code}`}
-                data-tested={seen.has(code)}
-                className={`flex h-9 min-w-0 flex-1 items-center justify-center rounded border border-border text-xs transition-colors duration-150 ${
-                  down.has(code) ? "bg-primary text-on-primary" : seen.has(code) ? "bg-muted font-semibold" : ""
-                } ${code === "Space" ? "flex-[5]" : ""}`}
-              >
-                {label}
-              </span>
-            ))}
-          </div>
-        ))}
-      </div>
-      <div className="mt-4 rounded-md border border-border p-4">
-        <h3 className="font-semibold">Ghosting</h3>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Hold down as many keys as you can at once, like W, A, S, D, Shift and Space together. A key that doesn't light up while
-          others are held is one your keyboard can't send alongside them.
-        </p>
-        <p className="mt-2 tabular-nums">
-          Held now: <b>{down.size}</b> · Most at once: <b data-testid="most-keys">{most}</b>
-        </p>
-      </div>
-      <button type="button" onClick={reset} className={`${buttonClass} mt-3`}>
-        Reset
-      </button>
-    </section>
   );
 }
 

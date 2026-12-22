@@ -29,6 +29,10 @@ public sealed class TrayAgent : IDisposable
         turbo.Click += (_, _) => Guarded(() => _games!.SetTurbo(!_games.TurboOn));
         menu.Items.Add(turbo);
         menu.Items.Add("Clean memory", null, (_, _) => CleanMemory(actions));
+        var power = new ToolStripMenuItem("Skip updates");
+        power.DropDownItems.Add("Shut down now", null, (_, _) => SkipUpdates(restart: false));
+        power.DropDownItems.Add("Restart now", null, (_, _) => SkipUpdates(restart: true));
+        menu.Items.Add(power);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => exit());
         menu.Opening += (_, _) => turbo.Checked = _games?.TurboOn == true;
@@ -60,10 +64,19 @@ public sealed class TrayAgent : IDisposable
         }
     });
 
+    private void SkipUpdates(bool restart) => Task.Run(() =>
+    {
+        var result = SkipUpdatesPower.Run(restart);
+        if (!result.Ok)
+        {
+            Notify("Skip updates", result.Message);
+        }
+    });
+
     /// <summary>The icon shows only while something needs it, and the checks only run then too.</summary>
     public void Apply(SettingsUpdate choices)
     {
-        var automations = choices.MemoryAuto || choices.CleanAuto || choices.StartupWatch || choices.RegistryBackup || choices.HealthWeekly;
+        var automations = choices.MemoryAuto || choices.CleanAuto || choices.StartupWatch || choices.RegistryBackup || choices.HealthWeekly || choices.TrackingWatch;
         var games = _games.HasWork;
         _icon.Visible = automations || games || choices.CloseToTray || choices.StartWithWindows;
         _timer.IsEnabled = automations;

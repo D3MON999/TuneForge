@@ -23,6 +23,7 @@ const defaults: SettingsChoices = {
   registryBackup: false,
   crashLogs: false,
   healthWeekly: false,
+  trackingWatch: false,
   connectionLog: false,
 };
 
