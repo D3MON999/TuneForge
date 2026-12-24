@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Reflection;
@@ -98,8 +99,10 @@ public sealed class GitHubReleaseFeed : IReleaseFeed, IDisposable
 /// Installers run with admin rights, so nothing runs unless it carries a signature from the
 /// release key. The app holds only the public half, which can check but not sign.
 /// </summary>
-public sealed class UpdateService(IReleaseFeed feed, Version current, string publicKeyPem, string folder)
+public sealed class UpdateService(IReleaseFeed feed, Version current, string publicKeyPem, string folder, Func<string, string?>? readVersion = null)
 {
+    private readonly Func<string, string?> _readVersion = readVersion ?? (path => FileVersionInfo.GetVersionInfo(path).ProductVersion);
+
     public const string SilentArguments = "/SILENT /SUPPRESSMSGBOXES /NORESTART";
 
     public static Version CurrentVersion => Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0);
@@ -168,6 +171,14 @@ public sealed class UpdateService(IReleaseFeed feed, Version current, string pub
             locked.Dispose();
             File.Delete(path);
             throw new CatalogRequestException("The update failed its signature check, so it wasn't installed.");
+        }
+
+        // The release page isn't signed, so the version inside the signed file decides. Otherwise an old installer could pass as new.
+        if (_readVersion(path)?.Trim() != Text(latest.Version))
+        {
+            locked.Dispose();
+            File.Delete(path);
+            throw new CatalogRequestException("The update isn't the version it claims to be, so it wasn't installed.");
         }
 
         return new VerifiedInstaller(path, locked);

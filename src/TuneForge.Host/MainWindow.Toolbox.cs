@@ -10,7 +10,6 @@ namespace TuneForge.Host;
 /// <summary>The smaller tools: crashes, network checks, duplicates, leftovers, snapshots and permissions.</summary>
 public partial class MainWindow
 {
-    private static readonly TimeSpan DelayedStartWindow = TimeSpan.FromMinutes(10);
     private static readonly HashSet<string> SettingsPages = new(StringComparer.Ordinal)
     {
         "ms-settings:privacy-webcam", "ms-settings:privacy-microphone", "ms-settings:privacy-location", "ms-settings:appsfeatures",
@@ -93,7 +92,7 @@ public partial class MainWindow
         {
             using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
             using var journal = Journal.OpenForReading(JournalLocation.DatabasePath);
-            applied = journal?.ActiveTweaks(identity.User!.Value) ?? new HashSet<string>();
+            applied = journal?.ActiveTweaks(identity.User!.Value, TweakCatalog.LoadEmbedded()) ?? new HashSet<string>();
         }
         catch (Exception exception) when (exception is Microsoft.Data.Sqlite.SqliteException or IOException or UnauthorizedAccessException)
         {
@@ -217,7 +216,7 @@ public partial class MainWindow
                 .Where(drive => drive.IsReady && drive.DriveType is DriveType.Fixed or DriveType.Removable && !drive.Name.Equals(system, StringComparison.OrdinalIgnoreCase))
                 .Select(drive => drive.Name))
             .ToList();
-        return DuplicateFinder.Recycle(picks, roots, RecycleOne);
+        return DuplicateFinder.Recycle(picks, roots, RecycleOnly.Move);
     }
 
     private static IEnumerable<(string Root, bool Removable)> LeftoverRoots()
@@ -239,7 +238,7 @@ public partial class MainWindow
         int moved = 0, failed = 0;
         foreach (var path in request.Paths)
         {
-            if (allowed.Contains(path) && RecycleOne(path))
+            if (allowed.Contains(path) && RecycleOnly.Move(path))
             {
                 moved++;
             }
@@ -297,11 +296,11 @@ public partial class MainWindow
         return back;
     }
 
-    /// <summary>Runs when TuneForge itself started with Windows. A later restart of TuneForge doesn't start them again.</summary>
+    /// <summary>Only called when Windows started TuneForge at sign-in, so opening TuneForge later doesn't start them again.</summary>
     public void StartDelayedPrograms()
     {
         var delayed = ReadSettings().Delayed ?? [];
-        if (delayed.Count == 0 || TimeSpan.FromMilliseconds(Environment.TickCount64) > DelayedStartWindow)
+        if (delayed.Count == 0)
         {
             return;
         }

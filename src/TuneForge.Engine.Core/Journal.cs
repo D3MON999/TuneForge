@@ -287,37 +287,50 @@ public sealed class Journal : IDisposable
     }
 
     /// <summary>
-    /// Tweaks this user applied and hasn't undone. One whose lock was removed on purpose since is left out,
-    /// because that wasn't Windows changing it back.
+    /// Tweaks this user applied that TuneForge itself left in place. One it has since changed another way, through an
+    /// undo, a removed lock or a tweak that shares the setting, is left out, because that wasn't Windows changing it back.
     /// </summary>
-    public IReadOnlySet<string> ActiveTweaks(string userSid)
+    public IReadOnlySet<string> ActiveTweaks(string userSid, Catalog.TweakCatalog catalog)
     {
         using var command = _connection.CreateCommand();
         command.CommandText = """
-            SELECT i.tweak_id
+            SELECT i.tweak_id, i.hive, i.path, i.name, i.old_kind, i.old_data, i.new_kind, i.new_data,
+                   s.created_utc, COALESCE(i.undone_utc, s.undone_utc), s.user_sid = $sid
             FROM change_item i JOIN change_set s ON s.id = i.change_set_id
-            WHERE i.status = 'applied' AND i.undone_utc IS NULL AND s.undone_utc IS NULL AND s.user_sid = $sid
+            WHERE i.status = 'applied' AND (s.user_sid = $sid OR i.hive = 'HKLM')
             ORDER BY i.id
             """;
         command.Parameters.AddWithValue("$sid", userSid);
 
-        const string lockRemoved = "remove-lock:";
-        var active = new HashSet<string>(StringComparer.Ordinal);
+        var applied = new HashSet<string>(StringComparer.Ordinal);
+        var events = new List<(string When, string Setting, RegistryValue? Value)>();
         using var reader = command.ExecuteReader();
         while (reader.Read())
         {
-            var id = reader.GetString(0);
-            if (id.StartsWith(lockRemoved, StringComparison.Ordinal))
+            var setting = new Catalog.RegistryAction(reader.GetString(1), reader.GetString(2), reader.GetString(3)).Display;
+            events.Add((reader.GetString(8), setting, ReadValue(reader, 6)));
+            if (!reader.IsDBNull(9))
             {
-                active.Remove(id[lockRemoved.Length..]);
+                events.Add((reader.GetString(9), setting, ReadValue(reader, 4)));
             }
-            else
+            else if (reader.GetInt64(10) == 1)
             {
-                active.Add(id);
+                applied.Add(reader.GetString(0));
             }
         }
 
-        return active;
+        // Replayed in order, so each setting ends up with what TuneForge last left there.
+        var left = new Dictionary<string, RegistryValue?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (_, setting, value) in events.OrderBy(item => item.When, StringComparer.Ordinal))
+        {
+            left[setting] = value;
+        }
+
+        return catalog.Items
+            .Where(item => applied.Contains(item.Id)
+                && item.Actions.All(action => !left.TryGetValue(action.Display, out var value) || TweakScanner.Matches(value, action.Target)))
+            .Select(item => item.Id)
+            .ToHashSet(StringComparer.Ordinal);
     }
 
     /// <summary>This user's changes that set the given tweak and haven't been undone, newest first.</summary>

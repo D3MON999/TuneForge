@@ -49,6 +49,37 @@ describe("keyboard test", () => {
     expect(screen.getByRole("status").textContent).toContain("Pressed twice from one push: A");
   });
 
+  it("doesn't count the Ctrl that AltGr sends along, but counts a real one", () => {
+    render(<KeyboardTest />);
+    const at = (type: "keydown" | "keyup", timeStamp: number, init: KeyboardEventInit) => {
+      const event = new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init });
+      Object.defineProperty(event, "timeStamp", { value: timeStamp });
+      fireEvent(area(), event);
+    };
+    at("keydown", 1000, { code: "ControlLeft", key: "Control" });
+    at("keydown", 1000, { code: "AltRight", key: "AltGraph" });
+    expect(screen.getByTestId("key-ControlLeft").getAttribute("data-tested")).toBe("false");
+    expect(screen.getByTestId("key-AltRight").getAttribute("data-tested")).toBe("true");
+    expect(screen.getByTestId("most-keys").textContent).toBe("1");
+    at("keyup", 1100, { code: "ControlLeft", key: "Control" });
+    at("keyup", 1100, { code: "AltRight", key: "AltGraph" });
+
+    at("keydown", 2000, { code: "ControlLeft", key: "Control" });
+    at("keydown", 2080, { code: "AltRight", key: "AltGraph" });
+    expect(screen.getByTestId("key-ControlLeft").getAttribute("data-tested")).toBe("true");
+    expect(screen.getByTestId("most-keys").textContent).toBe("2");
+  });
+
+  it("tests Tab once, then lets it move on", async () => {
+    render(<KeyboardTest />);
+    expect(fireEvent.keyDown(area(), { code: "Tab" })).toBe(false);
+    expect(fireEvent.keyDown(area(), { code: "Tab", repeat: true })).toBe(false);
+    fireEvent.keyUp(area(), { code: "Tab" });
+    expect(screen.getByTestId("key-Tab").getAttribute("data-tested")).toBe("true");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(fireEvent.keyDown(area(), { code: "Tab" })).toBe(true);
+  });
+
   it("remembers the keyboard size", async () => {
     const user = userEvent.setup();
     render(<KeyboardTest />);

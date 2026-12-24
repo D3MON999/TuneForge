@@ -143,7 +143,15 @@ public sealed class EngineClient : IDisposable
             await using var pipe = await StartEngineAsync();
             var channel = new LineChannel(pipe);
             var result = await CallAsync<T>(channel, method, parameters, timeLimit);
-            await CallAsync<bool>(channel, RpcMethods.Shutdown, null, TimeSpan.FromSeconds(5));
+            try
+            {
+                await CallAsync<bool>(channel, RpcMethods.Shutdown, null, TimeSpan.FromSeconds(5));
+            }
+            catch (Exception exception) when (exception is IOException or EngineException or JsonException)
+            {
+                // The work is done, and the engine exits by itself once the pipe closes.
+            }
+
             return result;
         }
         finally
@@ -204,9 +212,17 @@ public sealed class EngineClient : IDisposable
             RpcProtocol.Json);
 
         using var timeout = new CancellationTokenSource(timeLimit);
-        await channel.WriteLineAsync(request, timeout.Token);
-        var line = await channel.ReadLineAsync(timeout.Token)
-            ?? throw new EngineException("The engine closed the connection.");
+        string line;
+        try
+        {
+            await channel.WriteLineAsync(request, timeout.Token);
+            line = await channel.ReadLineAsync(timeout.Token)
+                ?? throw new EngineException("The engine closed the connection.");
+        }
+        catch (OperationCanceledException)
+        {
+            throw new EngineException("This is taking longer than expected and may still finish. Check again in a few minutes before trying again.");
+        }
 
         var response = JsonSerializer.Deserialize<RpcResponse>(line, RpcProtocol.Json);
         if (response?.Id != id)

@@ -41,6 +41,7 @@ public sealed class CleanupServiceTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllBytes(path, new byte[size]);
         File.SetLastWriteTimeUtc(path, DateTime.UtcNow - (age ?? TimeSpan.FromDays(10)));
+        File.SetCreationTimeUtc(path, DateTime.UtcNow - (age ?? TimeSpan.FromDays(10)));
         return path;
     }
 
@@ -87,6 +88,23 @@ public sealed class CleanupServiceTests : IDisposable
 
         Assert.True(File.Exists(fresh));
         Assert.False(File.Exists(old));
+    }
+
+    [Fact]
+    public void Clean_KeepsWhatWasUnpackedJustNowEvenWithAnOldDate()
+    {
+        var unpacked = Write(@"setup\data.cab", age: TimeSpan.FromDays(400));
+        File.SetCreationTimeUtc(unpacked, DateTime.UtcNow);
+        var fresh = Directory.CreateDirectory(Path.Combine(Junk, "fresh"));
+        var old = Directory.CreateDirectory(Path.Combine(Junk, "old"));
+        Write(@"old\a.tmp", age: TimeSpan.FromDays(2));
+        old.CreationTimeUtc = DateTime.UtcNow.AddDays(-2);
+
+        Service(TimeSpan.FromDays(1)).Clean(["junk"], elevated: false);
+
+        Assert.True(File.Exists(unpacked));
+        Assert.True(Directory.Exists(fresh.FullName));
+        Assert.False(Directory.Exists(old.FullName));
     }
 
     [Fact]

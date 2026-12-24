@@ -733,7 +733,7 @@ export function DuplicatesCard() {
       const done = await bridge.duplicatesRecycle(picks.map(({ path, keep }) => ({ path, keep })));
       setResult({
         ok: done.failed === 0,
-        message: `${done.moved} ${done.moved === 1 ? "file" : "files"} moved to the Recycle Bin.${done.failed > 0 ? ` ${done.failed} were left, because they changed or are open.` : ""}`,
+        message: `${done.moved} ${done.moved === 1 ? "file" : "files"} moved to the Recycle Bin.${done.failed > 0 ? ` ${done.failed} were left, because they changed, are open or can't go to the Recycle Bin.` : ""}`,
         restartNeeded: false,
       });
       const next = await bridge.duplicatesScan(where);

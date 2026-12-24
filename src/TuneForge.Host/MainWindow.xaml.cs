@@ -214,6 +214,13 @@ public partial class MainWindow : Window
 
     private AppSettings SaveSettings(SettingsUpdate choices)
     {
+        // Delayed programs are off in Windows' own list, so without TuneForge they'd never start.
+        var before = ReadSettings();
+        if (before.Choices.StartWithWindows && !choices.StartWithWindows && before.Delayed is { Count: > 0 } delayed)
+        {
+            throw new CatalogRequestException($"TuneForge starts {string.Join(", ", delayed.Select(item => item.Name))} for you. Choose Start right away for each in Apps > Startup first.");
+        }
+
         _autostart.Set(choices.StartWithWindows, Environment.ProcessPath!);
         _settings.SaveChoices(choices);
         var saved = ReadSettings();
@@ -534,7 +541,7 @@ public partial class MainWindow : Window
     [DllImport("shell32.dll")]
     private static extern int SHGetKnownFolderPath([MarshalAs(UnmanagedType.LPStruct)] Guid id, uint flags, IntPtr token, out IntPtr path);
 
-    /// <summary>Recycle Bin only, never a permanent delete, and only for files inside Downloads.</summary>
+    /// <summary>Recycle Bin only, and only for files inside Downloads.</summary>
     private static RecycleResult RecycleDownloads(IReadOnlyList<string> paths)
     {
         var folder = DownloadsFolder();
@@ -547,7 +554,7 @@ public partial class MainWindow : Window
                 continue;
             }
 
-            if (RecycleOne(path))
+            if (RecycleOnly.Move(path))
             {
                 moved++;
             }
@@ -558,34 +565,6 @@ public partial class MainWindow : Window
         }
 
         return new RecycleResult(moved, failed);
-    }
-
-    /// <summary>Sends a file or folder to the Recycle Bin, never a permanent delete.</summary>
-    private static bool RecycleOne(string path)
-    {
-        try
-        {
-            if (Directory.Exists(path))
-            {
-                Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(
-                    path,
-                    Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
-                    Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin,
-                    Microsoft.VisualBasic.FileIO.UICancelOption.DoNothing);
-                return !Directory.Exists(path);
-            }
-
-            Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(
-                path,
-                Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
-                Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin,
-                Microsoft.VisualBasic.FileIO.UICancelOption.DoNothing);
-            return !File.Exists(path);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
     }
 
     private bool SetTurbo(bool on)

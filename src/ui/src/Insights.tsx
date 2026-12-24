@@ -201,7 +201,7 @@ export function OldDownloads() {
     try {
       const result = await bridge.recycleDownloads([...picked]);
       setMessage(
-        `${result.moved} ${result.moved === 1 ? "file" : "files"} moved to the Recycle Bin.${result.failed > 0 ? ` ${result.failed} couldn't be moved, maybe because they're open.` : ""}`,
+        `${result.moved} ${result.moved === 1 ? "file" : "files"} moved to the Recycle Bin.${result.failed > 0 ? ` ${result.failed} couldn't be moved, maybe because they're open or don't fit in the Recycle Bin.` : ""}`,
       );
       setReport(await bridge.oldDownloads());
       setPicked(new Set());

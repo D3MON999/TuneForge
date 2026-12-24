@@ -497,7 +497,7 @@ int Apply(string[] options)
     }
 
     ShellRefresh.RunAsync().GetAwaiter().GetResult();
-    Console.WriteLine($"Change number {result.ChangeSetId}. Restore point: {result.RestorePoint}.");
+    Console.WriteLine(result.ChangeSetId == 0 ? $"Nothing needed changing. Restore point: {result.RestorePoint}." : $"Change number {result.ChangeSetId}. Restore point: {result.RestorePoint}.");
     return result.Results.Any(item => item.Status == "failed") ? 1 : 0;
 }
 

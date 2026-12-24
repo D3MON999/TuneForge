@@ -158,6 +158,20 @@ public sealed class TweakEngineTests : IDisposable
     }
 
     [Fact]
+    public void AValueThatCouldNotBePutBackIsNeverReplaced()
+    {
+        var item = Supported(candidate => candidate.Actions.Count > 1 && !candidate.Actions.Any(action => action.Delete));
+        var last = item.Actions[^1];
+        var odd = new RegistryValue(RegistryValue.Unsupported, "00");
+        _registry.Write(last.Hive, last.Path, last.Name, odd);
+
+        var result = _engine.Apply(new ApplyRequest([item.Id], false));
+
+        Assert.Equal("failed", result.Results.Single().Status);
+        Assert.Equal(odd, Assert.Single(_registry.Values).Value);
+    }
+
+    [Fact]
     public void Undo_LeavesSettingsThatSomethingElseChanged()
     {
         var item = Supported(candidate => candidate.Actions.Count == 1 && !candidate.Actions[0].Delete);
@@ -195,6 +209,35 @@ public sealed class TweakEngineTests : IDisposable
 
         Assert.Throws<CatalogRequestException>(() => _engine.Apply(new ApplyRequest(group, false)));
         Assert.Empty(_registry.Values);
+    }
+
+    [Fact]
+    public void ApplyingWhatIsAlreadySetLeavesNoEmptyHistoryEntry()
+    {
+        var item = Supported(_ => true);
+        _engine.Apply(new ApplyRequest([item.Id], false));
+
+        var again = _engine.Apply(new ApplyRequest([item.Id], false));
+
+        Assert.Equal(TweakStates.Applied, again.Results.Single().Status);
+        Assert.True(_engine.ApplyBuilt(item).Ok);
+        Assert.Single(_journal.ListChangeSets());
+    }
+
+    [Fact]
+    public void UndoingABuiltChangeSaysWhenWindowsRefused()
+    {
+        var item = Supported(candidate => candidate.Actions.Count == 1 && !candidate.Actions[0].Delete);
+        var action = item.Actions[0];
+        _registry.Write(action.Hive, action.Path, action.Name, new RegistryValue("dword", "12345"));
+        _engine.ApplyBuilt(item);
+
+        _registry.Refuse = _ => true;
+        Assert.Contains("Windows refused", _engine.UndoBuilt(item.Id)!.Message);
+
+        _registry.Refuse = _ => false;
+        _registry.Write(action.Hive, action.Path, action.Name, new RegistryValue("dword", "999"));
+        Assert.Contains("Something else changed", _engine.UndoBuilt(item.Id)!.Message);
     }
 
     [Fact]
@@ -321,6 +364,8 @@ public sealed class WindowsRegistryStoreTests : IDisposable
     [InlineData("expand", "%TEMP%\\x")]
     [InlineData("multi", "one\0two")]
     [InlineData("binary", "90120780")]
+    [InlineData("none", "")]
+    [InlineData("none", "0102")]
     public void Values_RoundTripExactly(string kind, string data)
     {
         var value = new RegistryValue(kind, data);

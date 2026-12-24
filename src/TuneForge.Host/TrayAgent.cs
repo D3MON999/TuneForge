@@ -17,6 +17,7 @@ public sealed class TrayAgent : IDisposable
     private readonly DispatcherTimer _gameTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly AutomationRunner _runner;
     private readonly GameBooster _games;
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, bool> Logged = new();
     private int _running;
     private int _gamesRunning;
 
@@ -30,8 +31,8 @@ public sealed class TrayAgent : IDisposable
         menu.Items.Add(turbo);
         menu.Items.Add("Clean memory", null, (_, _) => CleanMemory(actions));
         var power = new ToolStripMenuItem("Skip updates");
-        power.DropDownItems.Add("Shut down now", null, (_, _) => SkipUpdates(restart: false));
-        power.DropDownItems.Add("Restart now", null, (_, _) => SkipUpdates(restart: true));
+        power.DropDownItems.Add("Shut down...", null, (_, _) => SkipUpdates(restart: false));
+        power.DropDownItems.Add("Restart...", null, (_, _) => SkipUpdates(restart: true));
         menu.Items.Add(power);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => exit());
@@ -64,14 +65,23 @@ public sealed class TrayAgent : IDisposable
         }
     });
 
-    private void SkipUpdates(bool restart) => Task.Run(() =>
+    private void SkipUpdates(bool restart)
     {
-        var result = SkipUpdatesPower.Run(restart);
-        if (!result.Ok)
+        var question = restart ? "Restart this PC now?" : "Shut down this PC now?";
+        if (MessageBox.Show($"{question} Save your work first.", "Skip updates", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
         {
-            Notify("Skip updates", result.Message);
+            return;
         }
-    });
+
+        Task.Run(() =>
+        {
+            var result = SkipUpdatesPower.Run(restart);
+            if (!result.Ok)
+            {
+                Notify("Skip updates", result.Message);
+            }
+        });
+    }
 
     /// <summary>The icon shows only while something needs it, and the checks only run then too.</summary>
     public void Apply(SettingsUpdate choices)
@@ -89,8 +99,14 @@ public sealed class TrayAgent : IDisposable
         {
             Task.Run(() =>
             {
-                Guarded(_games.Tick);
-                Interlocked.Exchange(ref _gamesRunning, 0);
+                try
+                {
+                    Guarded(_games.Tick);
+                }
+                finally
+                {
+                    Interlocked.Exchange(ref _gamesRunning, 0);
+                }
             });
         }
     }
@@ -104,6 +120,14 @@ public sealed class TrayAgent : IDisposable
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             // A check that can't finish tries again on its next turn.
+        }
+        catch (Exception exception)
+        {
+            // Unexpected, but one failure must not end every later check. Logged once per kind, as checks repeat every few seconds.
+            if (Logged.TryAdd(exception.GetType(), true))
+            {
+                App.LogCrash(exception);
+            }
         }
     }
 
@@ -119,8 +143,14 @@ public sealed class TrayAgent : IDisposable
 
         Task.Run(() =>
         {
-            Guarded(_runner.Tick);
-            Interlocked.Exchange(ref _running, 0);
+            try
+            {
+                Guarded(_runner.Tick);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _running, 0);
+            }
         });
     }
 
@@ -128,6 +158,7 @@ public sealed class TrayAgent : IDisposable
     {
         _timer.Stop();
         _gameTimer.Stop();
+        Guarded(_games.End);
         _icon.Visible = false;
         _icon.Dispose();
         _trayImage.Dispose();

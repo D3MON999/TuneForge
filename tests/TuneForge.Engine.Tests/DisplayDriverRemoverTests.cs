@@ -35,6 +35,8 @@ public sealed class DisplayDriverRemoverTests : IDisposable
 
         public int DeleteCode { get; set; }
 
+        public string? Refuse { get; set; }
+
         public int Run(string tool, IReadOnlyList<string> arguments, TimeSpan timeLimit)
         {
             Lines.Add($"{tool} {string.Join(' ', arguments)}");
@@ -48,7 +50,7 @@ public sealed class DisplayDriverRemoverTests : IDisposable
                 return ExportCode;
             }
 
-            return arguments[0] == "/delete-driver" ? DeleteCode : 0;
+            return arguments[0] == "/delete-driver" ? arguments[1] == Refuse ? 5 : DeleteCode : 0;
         }
     }
 
@@ -129,6 +131,30 @@ public sealed class DisplayDriverRemoverTests : IDisposable
         Assert.False(result.Ok);
         Assert.Single(DisplayDriverRemover.Backups(Backup));
     }
+
+    [Fact]
+    public void FinishingAHalfDoneRemovalKeepsTheWholeBackup()
+    {
+        Add("oem12.inf", Package("VEN_10DE"));
+        Add("oem13.inf", Package("VEN_10DE"));
+        var runner = new Pnputil { Refuse = "oem13.inf" };
+        var remover = Remover(runner, new Points());
+        Assert.Contains("1 couldn't be removed", remover.Remove("NVIDIA").Message);
+
+        File.Delete(Path.Combine(Inf, "oem12.inf"));
+        runner.Refuse = null;
+        Assert.True(remover.Remove("NVIDIA").Ok);
+        Assert.Equal(["oem12.inf", "oem13.inf"], BackedUp());
+
+        // That removal is finished, so a driver installed since gets a fresh backup.
+        File.Delete(Path.Combine(Inf, "oem13.inf"));
+        Add("oem20.inf", Package("VEN_10DE"));
+        Assert.True(remover.Remove("NVIDIA").Ok);
+        Assert.Equal(["oem20.inf"], BackedUp());
+    }
+
+    private IEnumerable<string?> BackedUp() =>
+        Directory.GetFiles(Path.Combine(Backup, "NVIDIA"), "*.inf", SearchOption.AllDirectories).Select(Path.GetFileName).Order();
 
     [Fact]
     public void RefusesOlderWindowsThatCantBackUp()

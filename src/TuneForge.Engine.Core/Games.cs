@@ -499,6 +499,10 @@ public sealed class GameBooster(
     private const int ToastsOff = 0;
     private const string TurboId = "turbo";
 
+    // The game check runs on its own thread, so it can't be allowed to start a boost while the app is exiting.
+    private readonly Lock _gate = new();
+    private bool _ended;
+
     public bool HasWork => store.Load() is { Profiles: { Count: > 0 } profiles } && profiles.Any(profile => profile.Boosts.AnyWhileRunning);
 
     public IReadOnlyList<GameProfile> Profiles => store.Load().Profiles ?? [];
@@ -519,12 +523,29 @@ public sealed class GameBooster(
                     : others.ToList(),
             };
         });
+
+        // Put back now, because the check that would do it later stops once no game needs it.
+        lock (_gate)
+        {
+            if (!boosts.AnyWhileRunning && store.Load().Boost is { } boost && boost.GameId == game.Id)
+            {
+                Stop(boost);
+            }
+        }
     }
 
     public bool TurboOn => store.Load().Boost?.GameId == TurboId;
 
     /// <summary>Turbo is a boost with no game attached, so it stays on until it's turned off.</summary>
     public void SetTurbo(bool on)
+    {
+        lock (_gate)
+        {
+            ChangeTurbo(on);
+        }
+    }
+
+    private void ChangeTurbo(bool on)
     {
         var current = store.Load();
         if (on && current.Boost is null)
@@ -538,6 +559,30 @@ public sealed class GameBooster(
     }
 
     public void Tick()
+    {
+        lock (_gate)
+        {
+            if (!_ended)
+            {
+                Check();
+            }
+        }
+    }
+
+    /// <summary>Puts everything back when TuneForge exits, because nothing would be left to do it.</summary>
+    public void End()
+    {
+        lock (_gate)
+        {
+            _ended = true;
+            if (store.Load().Boost is { } boost)
+            {
+                Stop(boost, keepIfRefused: true);
+            }
+        }
+    }
+
+    private void Check()
     {
         var current = store.Load();
         var running = apps.ProcessNames();
@@ -618,19 +663,20 @@ public sealed class GameBooster(
         }
     }
 
-    private void Stop(ActiveBoost boost)
+    private void Stop(ActiveBoost boost, bool keepIfRefused = false)
     {
-        if (boost.ChangedPlan && boost.PreviousPlan is not null)
-        {
-            plans.Activate(boost.PreviousPlan);
-        }
+        var planBack = !boost.ChangedPlan || boost.PreviousPlan is null || plans.Activate(boost.PreviousPlan);
 
         if (boost.ChangedToasts)
         {
             settings.WriteToasts(boost.PreviousToasts);
         }
 
-        store.Update(saved => saved with { Boost = null });
+        // Windows can refuse new programs while it shuts down. Recover tries again at the next start.
+        if (planBack || !keepIfRefused)
+        {
+            store.Update(saved => saved with { Boost = null });
+        }
     }
 
     private bool IsHighPerformance(string id) =>

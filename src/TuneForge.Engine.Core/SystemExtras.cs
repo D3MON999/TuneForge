@@ -586,9 +586,15 @@ public sealed class FirewallBlocks(IToolRunner runner)
         var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         var name = Path.GetFileNameWithoutExtension(program);
         if (!Path.IsPathFullyQualified(program) || !program.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
-            || program.Any(character => character is '\'' or '`' || char.IsControl(character)))
+            || program.Any(char.IsControl))
         {
             throw new CatalogRequestException("Pick a program file (.exe).");
+        }
+
+        // PowerShell ends a string at curly single quotes (U+2018 to U+201B) too, not only at the plain one.
+        if (program.Any(character => character is '\'' or '`' or (>= '\u2018' and <= '\u201B')))
+        {
+            throw new CatalogRequestException("TuneForge can't block a program with an apostrophe or quote mark in its path.");
         }
 
         if (program.StartsWith(windows, StringComparison.OrdinalIgnoreCase) || ProcessService.IsLocked(name) || ProtectedProcesses.IsProtected(name))

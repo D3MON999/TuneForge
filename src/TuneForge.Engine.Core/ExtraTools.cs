@@ -185,6 +185,7 @@ public sealed class BiosRestart(IProcessRunner runner)
 public sealed class RegistryBackup(IProcessRunner runner, string folder)
 {
     private const int KeepCopies = 5;
+    private const string NameFormat = "yyyy-MM-dd HH-mm";
     private static readonly TimeSpan Limit = TimeSpan.FromMinutes(5);
     private static readonly string[] Hives = ["HKCU", "HKLM\\SOFTWARE"];
 
@@ -194,7 +195,7 @@ public sealed class RegistryBackup(IProcessRunner runner, string folder)
 
     public OperationResult Run(DateTime when)
     {
-        var target = Path.Combine(folder, when.ToString("yyyy-MM-dd HH-mm", CultureInfo.InvariantCulture));
+        var target = Path.Combine(folder, when.ToString(NameFormat, CultureInfo.InvariantCulture));
         Directory.CreateDirectory(target);
         foreach (var hive in Hives)
         {
@@ -205,7 +206,10 @@ public sealed class RegistryBackup(IProcessRunner runner, string folder)
             }
         }
 
-        foreach (var old in Directory.GetDirectories(folder).Order().Reverse().Skip(KeepCopies))
+        // Driver backups and your own folders can sit here too, so only this tool's own copies count.
+        var copies = Directory.GetDirectories(folder)
+            .Where(copy => DateTime.TryParseExact(Path.GetFileName(copy), NameFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out _));
+        foreach (var old in copies.OrderDescending(StringComparer.Ordinal).Skip(KeepCopies))
         {
             Directory.Delete(old, true);
         }

@@ -107,6 +107,22 @@ public sealed class TrackingAndUpdatesTests : IDisposable
         Assert.Throws<CatalogRequestException>(() => Pc().Control.Set(new TrackingSetRequest(false)));
 
     [Fact]
+    public void AnInterruptedSaveKeepsWhatWasRememberedBefore()
+    {
+        var path = Path.Combine(_folder, "memory.json");
+        var memory = new FileTrackingMemory(path);
+        memory.Save(new TrackingMemory(new() { ["DiagTrack"] = "auto" }, [], false));
+
+        // Blocks the save part way, at the point where the finished file would replace the old one.
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.ThrowsAny<Exception>(() => memory.Save(new TrackingMemory([], [], false)));
+        }
+
+        Assert.Equal("auto", memory.Load()!.Services["DiagTrack"]);
+    }
+
+    [Fact]
     public void ResetTweaksAreOnlyOnesTuneForgeSetAndNobodyUndid()
     {
         const int build = 26300;
@@ -115,7 +131,7 @@ public sealed class TrackingAndUpdatesTests : IDisposable
         using var journal = Journal.OpenForWriting(Path.Combine(_folder, "journal.db"));
         var engine = new TweakEngine(catalog, registry, journal, new FakeRestorePoints(), User, build, "1.0.0");
         var scanner = new TweakScanner(catalog, registry, build);
-        IReadOnlyList<string> Reset() => TrackingSummary.Build([], false, scanner.Scan(), journal.ActiveTweaks(User)).ResetTweaks.Select(tweak => tweak.Id).ToList();
+        IReadOnlyList<string> Reset() => TrackingSummary.Build([], false, scanner.Scan(), journal.ActiveTweaks(User, catalog)).ResetTweaks.Select(tweak => tweak.Id).ToList();
 
         engine.Apply(new ApplyRequest(["ai.disable-notepad-ai", "ai.settings-agent", "privacy.activity"], false));
         Assert.Empty(Reset());
@@ -125,6 +141,48 @@ public sealed class TrackingAndUpdatesTests : IDisposable
         Assert.Equal(["ai.disable-notepad-ai"], Reset());
 
         engine.UndoAll();
+        Assert.Empty(Reset());
+    }
+
+    [Fact]
+    public void YourOwnUndoIsNeverBlamedOnWindows()
+    {
+        const int build = 26300;
+        var catalog = TweakCatalog.LoadEmbedded();
+        var registry = new FakeRegistry();
+        using var journal = Journal.OpenForWriting(Path.Combine(_folder, "journal.db"));
+        var engine = new TweakEngine(catalog, registry, journal, new FakeRestorePoints(), User, build, "1.0.0");
+        var scanner = new TweakScanner(catalog, registry, build);
+        IReadOnlyList<string> Reset() => TrackingSummary.Build([], false, scanner.Scan(), journal.ActiveTweaks(User, catalog)).ResetTweaks.Select(tweak => tweak.Id).ToList();
+        void WindowsResets(string id)
+        {
+            foreach (var action in catalog.Items.Single(item => item.Id == id).Actions)
+            {
+                registry.DeleteValue(action.Hive, action.Path, action.Name);
+            }
+        }
+
+        const string notepad = "ai.disable-notepad-ai";
+        engine.Apply(new ApplyRequest([notepad], false));
+        WindowsResets(notepad);
+        Assert.Equal([notepad], Reset());
+
+        var again = engine.Apply(new ApplyRequest([notepad], false));
+        engine.Undo(again.ChangeSetId);
+        Assert.Empty(Reset());
+
+        // Turning it on once more means a later reset is Windows' doing again.
+        engine.Apply(new ApplyRequest([notepad], false));
+        Assert.Empty(Reset());
+        WindowsResets(notepad);
+        Assert.Equal([notepad], Reset());
+        engine.Apply(new ApplyRequest([notepad], false));
+
+        // These two share a setting, so undoing the first takes part of the second with it.
+        var first = engine.Apply(new ApplyRequest(["privacy.disable-telemetry"], false));
+        engine.Apply(new ApplyRequest(["privacy.activity"], false));
+        engine.Undo(first.ChangeSetId);
+        Assert.Equal(TweakStates.NotApplied, scanner.Scan().Single(tweak => tweak.Id == "privacy.activity").State);
         Assert.Empty(Reset());
     }
 

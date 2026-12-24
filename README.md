@@ -37,7 +37,7 @@
   <tr>
     <td width="50%">
       <h3>Optimize</h3>
-      177 tweaks for performance, privacy, Windows, the taskbar, Explorer and more. Pick them one at a time or start from a preset.
+      181 tweaks for performance, privacy, Windows, the taskbar, Explorer and more. Pick them one at a time or start from a preset.
     </td>
     <td width="50%">
       <img src="assets/readme/optimize.png" alt="The Optimize page with a list of tweaks and presets">

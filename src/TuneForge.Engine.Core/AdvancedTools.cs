@@ -34,7 +34,7 @@ public sealed class FileAdvancedState(string path) : IAdvancedState
         }
     }
 
-    public void Save(IReadOnlySet<string> ids) => File.WriteAllText(path, JsonSerializer.Serialize(ids));
+    public void Save(IReadOnlySet<string> ids) => SafeSave.Write(path, JsonSerializer.Serialize(ids));
 }
 
 public interface IAdapterSettings

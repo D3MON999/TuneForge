@@ -8,6 +8,17 @@ using TuneForge.Contracts;
 
 namespace TuneForge.Engine.Core;
 
+/// <summary>Writes beside the real file first, so a crash or power cut can't leave half a file.</summary>
+public static class SafeSave
+{
+    public static void Write(string path, string text)
+    {
+        var partial = path + ".tmp";
+        File.WriteAllText(partial, text);
+        File.Move(partial, path, overwrite: true);
+    }
+}
+
 /// <summary>Saves settings in the person's own folder. A damaged file falls back to the safe defaults.</summary>
 public sealed class SettingsStore(string path)
 {
@@ -45,11 +56,7 @@ public sealed class SettingsStore(string path)
         {
             var next = change(Load());
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-
-            // Written beside the real file first, so a power cut can't leave half a file.
-            var partial = path + ".tmp";
-            File.WriteAllText(partial, JsonSerializer.Serialize(next, RpcProtocol.Json));
-            File.Move(partial, path, overwrite: true);
+            SafeSave.Write(path, JsonSerializer.Serialize(next, RpcProtocol.Json));
             return next;
         }
     }

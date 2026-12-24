@@ -43,8 +43,8 @@ public sealed class UpdateServiceTests : IDisposable
 
     private byte[] Sign(byte[] data) => _key.SignData(data, HashAlgorithmName.SHA256);
 
-    private UpdateService Service(IReleaseFeed feed, string current = "1.0.0") =>
-        new(feed, new Version(current), _key.ExportSubjectPublicKeyInfoPem(), _folder);
+    private UpdateService Service(IReleaseFeed feed, string current = "1.0.0", string? inside = "2.0.0   ") =>
+        new(feed, new Version(current), _key.ExportSubjectPublicKeyInfoPem(), _folder, _ => inside);
 
     [Fact]
     public void Check_PassesOnAnImportantUpdateAndItsNotes()
@@ -100,6 +100,18 @@ public sealed class UpdateServiceTests : IDisposable
 
         Assert.Equal(Installer, File.ReadAllBytes(installer.Path));
         Assert.EndsWith("TuneForge-Setup-2.0.0.exe", installer.Path);
+    }
+
+    [Theory]
+    [InlineData("1.5.0")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void Download_RejectsASignedInstallerThatIsReallyAnotherVersion(string? inside)
+    {
+        var feed = new FakeFeed(Release("2.0.0"), Installer, Sign(Installer));
+
+        Assert.Throws<CatalogRequestException>(() => Service(feed, inside: inside).Download());
+        Assert.Empty(Directory.GetFiles(_folder));
     }
 
     [Fact]

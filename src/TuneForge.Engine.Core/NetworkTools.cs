@@ -372,7 +372,7 @@ public sealed class FileDnsBackup(string path) : IDnsBackup
     }
 
     public void Save(IReadOnlyList<DnsSavedAdapter> adapters) =>
-        File.WriteAllText(path, JsonSerializer.Serialize(adapters, RpcProtocol.Json));
+        SafeSave.Write(path, JsonSerializer.Serialize(adapters, RpcProtocol.Json));
 
     public void Delete() => File.Delete(path);
 }

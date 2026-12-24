@@ -5,6 +5,9 @@ const buttonClass = "min-h-11 cursor-pointer rounded-md border border-border px-
 /** A key pressed again this soon after letting go is a worn switch, not a finger. */
 export const KEY_CHATTER_MS = 35;
 
+/** AltGr reaches Windows as Left Ctrl and Right Alt at the same moment, faster than two fingers manage. */
+const ALTGR_MS = 5;
+
 export type KeyboardSize = "100" | "80" | "75" | "60";
 
 export const keyboardSizes: { id: KeyboardSize; label: string }[] = [
@@ -157,6 +160,7 @@ export function KeyboardTest() {
   const [last, setLast] = useState<string | null>(null);
   const held = useRef(new Set<string>());
   const released = useRef(new Map<string, number>());
+  const beforeCtrl = useRef<{ at: number; seen: ReadonlySet<string>; chatter: ReadonlySet<string>; most: number } | null>(null);
 
   const keys = keyboardLayout(choice.size, choice.european);
   const width = Math.max(...keys.map((key) => key.x + key.w));
@@ -174,13 +178,30 @@ export function KeyboardTest() {
   }
 
   function press(event: KeyboardEvent) {
-    event.preventDefault();
     const { code } = event;
+    const bounced = performance.now() - (released.current.get(code) ?? Number.NEGATIVE_INFINITY) < KEY_CHATTER_MS;
+
+    // Once Tab is tested it moves on as usual, so nobody gets stuck here without a mouse.
+    if (code === "Tab" && seen.has(code) && !event.repeat && !bounced) {
+      return;
+    }
+
+    event.preventDefault();
     if (event.repeat || !code) {
       return;
     }
 
-    if (performance.now() - (released.current.get(code) ?? Number.NEGATIVE_INFINITY) < KEY_CHATTER_MS) {
+    if (code === "ControlLeft") {
+      beforeCtrl.current = { at: event.timeStamp, seen, chatter, most };
+    } else if (event.key === "AltGraph" && beforeCtrl.current && event.timeStamp - beforeCtrl.current.at < ALTGR_MS) {
+      // Nobody pressed that Ctrl, so it's taken back.
+      held.current.delete("ControlLeft");
+      setSeen(beforeCtrl.current.seen);
+      setChatter(beforeCtrl.current.chatter);
+      setMost(beforeCtrl.current.most);
+    }
+
+    if (bounced) {
       setChatter(add(code));
     }
 
@@ -227,7 +248,7 @@ export function KeyboardTest() {
         Keyboard
       </h2>
       <p className="mt-1 text-muted-foreground">
-        Click the keyboard below, then press each key. {tested} of {keys.length} keys work so far.
+        Click the keyboard below, then press each key. Press Tab a second time to leave it. {tested} of {keys.length} keys work so far.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
         <select

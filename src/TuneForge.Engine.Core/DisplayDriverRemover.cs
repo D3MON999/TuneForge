@@ -20,6 +20,9 @@ public sealed partial class DisplayDriverRemover(IProcessRunner runner, IRestore
 
     public static string DefaultInfFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "INF");
 
+    /// <summary>Which backed-up packages are gone from Windows. It only exists while a removal is unfinished.</summary>
+    private const string RemovedList = "removed.txt";
+
     public static string DefaultBackupRoot => Path.Combine(JournalLocation.Folder, "driver-backup");
 
     [GeneratedRegex(@"^oem\d+\.inf$", RegexOptions.IgnoreCase)]
@@ -128,6 +131,29 @@ public sealed partial class DisplayDriverRemover(IProcessRunner runner, IRestore
             }
         }
 
+        // Packages an earlier, unfinished removal already took out can't be exported again, so their copies come along.
+        var removedList = Path.Combine(folder, RemovedList);
+        var removedNames = new List<string>();
+        foreach (var name in File.Exists(removedList) ? File.ReadAllLines(removedList) : [])
+        {
+            var copy = Path.Combine(folder, name);
+            if (Directory.Exists(copy))
+            {
+                // Windows reuses these names, so a newer package can have the same one.
+                var number = 1;
+                var kept = name;
+                while (Directory.Exists(Path.Combine(staging, kept)))
+                {
+                    kept = $"{name}-{number++}";
+                }
+
+                Directory.Move(copy, Path.Combine(staging, kept));
+                removedNames.Add(kept);
+            }
+        }
+
+        File.WriteAllLines(Path.Combine(staging, RemovedList), removedNames);
+
         // The new backup replaces the old one only once it's complete.
         Clear(folder);
         Directory.Move(staging, folder);
@@ -139,7 +165,14 @@ public sealed partial class DisplayDriverRemover(IProcessRunner runner, IRestore
             if (code is 0 or 3010)
             {
                 removed++;
+                File.AppendAllLines(removedList, [Path.GetFileNameWithoutExtension(package.Inf)]);
             }
+        }
+
+        if (removed == packages.Count)
+        {
+            // Finished, so the next removal is for a newer driver and starts a fresh backup.
+            File.Delete(removedList);
         }
 
         if (removed == 0)

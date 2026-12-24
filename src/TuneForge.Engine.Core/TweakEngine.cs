@@ -68,6 +68,8 @@ public sealed class TweakEngine(
     int osBuild,
     string appVersion)
 {
+    private const string Refused = "Windows refused the change.";
+
     public ApplyResult Apply(ApplyRequest request)
     {
         var items = catalog.Resolve(request.Ids);
@@ -79,7 +81,9 @@ public sealed class TweakEngine(
         }
 
         var restorePoint = request.CreateRestorePoint ? restorePoints.Create("TuneForge changes") : "skipped";
-        var changeSetId = journal.BeginChangeSet(userSid, osBuild, appVersion, restorePoint);
+
+        // With nothing to change there's nothing to undo, so History doesn't get an empty entry.
+        var changeSetId = items.Any(NeedsChange) ? journal.BeginChangeSet(userSid, osBuild, appVersion, restorePoint) : 0;
 
         var results = new List<TweakResult>();
         foreach (var item in items)
@@ -92,9 +96,27 @@ public sealed class TweakEngine(
         return new ApplyResult(changeSetId, restorePoint, results);
     }
 
+    private bool NeedsChange(TweakItem item)
+    {
+        try
+        {
+            return item.Supports(osBuild) && item.Actions.Any(action => !TweakScanner.Matches(registry.Read(action.Hive, action.Path, action.Name), action.Target));
+        }
+        catch (Exception exception) when (IsRegistryFailure(exception))
+        {
+            // Applying it reports the refusal properly.
+            return true;
+        }
+    }
+
     /// <summary>Applies one change built by a service, journaled so History can undo it.</summary>
     public OperationResult ApplyBuilt(TweakItem item)
     {
+        if (!NeedsChange(item))
+        {
+            return new OperationResult(true, "It's already set that way.");
+        }
+
         var changeSetId = journal.BeginChangeSet(userSid, osBuild, appVersion, "skipped");
         var result = ApplyItem(changeSetId, item);
         return result.Status == TweakStates.Applied
@@ -115,8 +137,9 @@ public sealed class TweakEngine(
         }
 
         var problems = sets.Select(Undo).SelectMany(result => result.Problems).ToList();
-        return problems.Count == 0
-            ? new OperationResult(true, "Everything is back the way it was before.")
+        return problems.Count == 0 ? new OperationResult(true, "Everything is back the way it was before.")
+            : problems.Any(problem => problem.EndsWith(Refused, StringComparison.Ordinal))
+            ? new OperationResult(false, "Windows refused some of these settings, so they weren't put back. Try again after a restart.")
             : new OperationResult(false, "Something else changed some of these settings since, so those were left alone.");
     }
 
@@ -228,7 +251,7 @@ public sealed class TweakEngine(
             }
             catch (Exception exception) when (IsRegistryFailure(exception))
             {
-                problems.Add($"{entry.TweakId}: Windows refused the change.");
+                problems.Add($"{entry.TweakId}: {Refused}");
             }
         }
 
@@ -252,6 +275,11 @@ public sealed class TweakEngine(
                 if (TweakScanner.Matches(before, target))
                 {
                     continue;
+                }
+
+                if (before?.Kind == RegistryValue.Unsupported)
+                {
+                    throw new IOException("This setting has a type that couldn't be put back later.");
                 }
 
                 var keyExisted = registry.KeyExists(action.Hive, action.Path);

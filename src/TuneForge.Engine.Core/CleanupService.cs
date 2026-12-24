@@ -177,7 +177,7 @@ public sealed class CleanupService(IReadOnlyList<CleanupDefinition> definitions,
                     }
                 }
 
-                RemoveEmptyFolders(root);
+                RemoveEmptyFolders(root, Cutoff(definition));
             }
         }
 
@@ -217,14 +217,20 @@ public sealed class CleanupService(IReadOnlyList<CleanupDefinition> definitions,
 
     private static IEnumerable<FileInfo> Candidates(DirectoryInfo root, CleanupDefinition definition)
     {
-        var cutoff = DateTime.UtcNow - (definition.MinimumAge ?? TimeSpan.Zero);
+        // Unpacked files often keep the old date they were packed with, so when they arrived here counts too.
+        var cutoff = Cutoff(definition);
         return root.EnumerateFiles(definition.Pattern, WalkOptions)
-            .Where(file => definition.MinimumAge is null || file.LastWriteTimeUtc <= cutoff);
+            .Where(file => cutoff is null || (file.LastWriteTimeUtc <= cutoff && file.CreationTimeUtc <= cutoff));
     }
 
-    private static void RemoveEmptyFolders(DirectoryInfo root)
+    private static DateTime? Cutoff(CleanupDefinition definition) => DateTime.UtcNow - definition.MinimumAge;
+
+    private static void RemoveEmptyFolders(DirectoryInfo root, DateTime? cutoff)
     {
-        var folders = root.EnumerateDirectories("*", WalkOptions).OrderByDescending(folder => folder.FullName.Length);
+        // Only when it was made counts, because emptying a folder just now has already changed its other date.
+        var folders = root.EnumerateDirectories("*", WalkOptions)
+            .Where(folder => cutoff is null || folder.CreationTimeUtc <= cutoff)
+            .OrderByDescending(folder => folder.FullName.Length);
         foreach (var folder in folders.ToList())
         {
             try

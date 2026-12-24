@@ -234,8 +234,15 @@ public sealed class GameBoosterTests : IDisposable
 
         public IReadOnlyList<PowerPlan> List() => [new(Active, "Plan", true)];
 
+        public bool Refuse { get; set; }
+
         public bool Activate(string id)
         {
+            if (Refuse)
+            {
+                return false;
+            }
+
             Active = id;
             return true;
         }
@@ -392,10 +399,48 @@ public sealed class GameBoosterTests : IDisposable
         _apps.Running.Add("Game");
         booster.Tick();
 
-        booster.Save(Game(), new GameBoosts());
-        booster.Tick();
+        // Straight away, because HasWork is now false and the app stops calling Tick.
+        booster.Save(Game(), new GameBoosts(HighPerformanceGpu: true));
+
+        Assert.False(booster.HasWork);
+        Assert.Equal(Normal, _plans.Active);
+        Assert.Null(_store.Load().Boost);
+    }
+
+    [Fact]
+    public void ExitingPutsEverythingBackAndNothingStartsAfterwards()
+    {
+        var booster = Booster();
+        booster.SetTurbo(true);
+        Assert.Equal(WindowsPowerPlans.HighPerformance, _plans.Active);
+        Assert.Equal(0, _settings.Toasts);
+
+        booster.End();
 
         Assert.Equal(Normal, _plans.Active);
+        Assert.Equal(1, _settings.Toasts);
+        Assert.False(booster.TurboOn);
+
+        booster.Save(Game(), new GameBoosts(PowerBoost: true));
+        _apps.Running.Add("Game");
+        booster.Tick();
+        Assert.Equal(Normal, _plans.Active);
+    }
+
+    [Fact]
+    public void IfWindowsRefusesThePlanOnExitTheNextStartTriesAgain()
+    {
+        var booster = Booster();
+        booster.SetTurbo(true);
+        _plans.Refuse = true;
+        booster.End();
+        Assert.NotNull(_store.Load().Boost);
+
+        _plans.Refuse = false;
+        Booster().Recover();
+
+        Assert.Equal(Normal, _plans.Active);
+        Assert.Null(_store.Load().Boost);
     }
 
     [Fact]

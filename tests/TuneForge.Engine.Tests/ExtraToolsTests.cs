@@ -136,6 +136,26 @@ public sealed class RegistryBackupTests : IDisposable
     }
 
     [Fact]
+    public void LeavesDriverBackupsAndYourOwnFoldersAlone()
+    {
+        string[] others = ["Drivers 2026-11-01 10-00", "Drivers 2026-11-02 10-00", "Drivers 2026-11-03 10-00", "Drivers 2026-11-04 10-00", "Drivers 2026-11-05 10-00", "2025 my own folder"];
+        foreach (var other in others)
+        {
+            Directory.CreateDirectory(Path.Combine(_folder, other));
+        }
+
+        var backup = new RegistryBackup(new FakeRunner(), _folder);
+        for (var day = 1; day <= 6; day++)
+        {
+            backup.Run(new DateTime(2026, 11, day));
+        }
+
+        Assert.All(others, other => Assert.True(Directory.Exists(Path.Combine(_folder, other)), other));
+        Assert.True(Directory.Exists(Path.Combine(_folder, "2026-11-06 00-00")));
+        Assert.False(Directory.Exists(Path.Combine(_folder, "2026-11-01 00-00")));
+    }
+
+    [Fact]
     public void ReportsAFailedExport()
     {
         Assert.False(new RegistryBackup(new FakeRunner(1), _folder).Run(DateTime.Now).Ok);

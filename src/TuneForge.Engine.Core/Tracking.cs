@@ -73,7 +73,7 @@ public sealed class FileTrackingMemory(string path) : ITrackingMemory
         }
     }
 
-    public void Save(TrackingMemory memory) => File.WriteAllText(path, JsonSerializer.Serialize(memory));
+    public void Save(TrackingMemory memory) => SafeSave.Write(path, JsonSerializer.Serialize(memory));
 
     public void Clear() => File.Delete(path);
 }

@@ -7,6 +7,9 @@ namespace TuneForge.Engine.Core;
 /// <summary>A registry value in a form that survives being saved and restored exactly.</summary>
 public sealed record RegistryValue(string Kind, string Data)
 {
+    /// <summary>A rare type that can be seen but not written back, so nothing may replace it.</summary>
+    public const string Unsupported = "unsupported";
+
     /// <summary>Number kinds compare by value, so "0" and "00" are treated as equal.</summary>
     public bool SameAs(RegistryValue? other)
     {
@@ -18,7 +21,7 @@ public sealed record RegistryValue(string Kind, string Data)
         return Kind switch
         {
             "dword" or "qword" => ulong.Parse(Data, CultureInfo.InvariantCulture) == ulong.Parse(other.Data, CultureInfo.InvariantCulture),
-            "binary" => string.Equals(Data, other.Data, StringComparison.OrdinalIgnoreCase),
+            "binary" or "none" => string.Equals(Data, other.Data, StringComparison.OrdinalIgnoreCase),
             _ => Data == other.Data,
         };
     }
@@ -67,7 +70,8 @@ public sealed class WindowsRegistryStore(SecurityIdentifier user) : IRegistrySto
             RegistryValueKind.ExpandString => new RegistryValue("expand", (string)value),
             RegistryValueKind.MultiString => new RegistryValue("multi", string.Join('\0', (string[])value)),
             RegistryValueKind.Binary => new RegistryValue("binary", Convert.ToHexString((byte[])value)),
-            _ => throw new NotSupportedException($"Unsupported registry type for {name}."),
+            RegistryValueKind.None => new RegistryValue("none", Convert.ToHexString((byte[])value)),
+            _ => new RegistryValue(RegistryValue.Unsupported, value is byte[] bytes ? Convert.ToHexString(bytes) : string.Empty),
         };
     }
 
@@ -101,6 +105,9 @@ public sealed class WindowsRegistryStore(SecurityIdentifier user) : IRegistrySto
                 break;
             case "binary":
                 key.SetValue(name, Convert.FromHexString(value.Data), RegistryValueKind.Binary);
+                break;
+            case "none":
+                key.SetValue(name, Convert.FromHexString(value.Data), RegistryValueKind.None);
                 break;
             default:
                 throw new NotSupportedException($"Unsupported registry type: {value.Kind}");
