@@ -48,7 +48,8 @@ Log '--- cleanup'
 New-Item -ItemType Directory -Force "$env:TEMP\tf-test\deep" | Out-Null
 foreach ($f in "$env:TEMP\tf-test\old.tmp", "$env:TEMP\tf-test\deep\old2.tmp") {
     Set-Content -LiteralPath $f -Value 'x'
-    (Get-Item -LiteralPath $f).LastWriteTimeUtc = (Get-Date).ToUniversalTime().AddDays(-3)
+    $file = Get-Item -LiteralPath $f
+    $file.CreationTimeUtc = $file.LastWriteTimeUtc = (Get-Date).ToUniversalTime().AddDays(-3)
 }
 Set-Content -LiteralPath "$env:TEMP\tf-test\new.tmp" -Value 'x'
 & $cli cleanup scan | ForEach-Object { Log $_ }
